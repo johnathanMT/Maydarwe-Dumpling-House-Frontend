@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { LazyMotion, MotionConfig } from 'framer-motion';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import Layout from './components/layout/Layout';
@@ -6,6 +6,7 @@ import RouteError from './components/ui/RouteError';
 import RootError from './components/ui/RootError';
 import { UiProvider } from './context/UiProvider';
 import { CartProvider } from './context/CartProvider';
+import { MenuProvider } from './context/MenuProvider';
 import { DURATION, EASE_OUT, loadMotionFeatures } from './lib/motion';
 
 const Home = lazy(() => import('./pages/Home'));
@@ -13,8 +14,19 @@ const Menu = lazy(() => import('./pages/Menu'));
 const About = lazy(() => import('./pages/About'));
 const Contact = lazy(() => import('./pages/Contact'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const Admin = lazy(() => import('./pages/Admin'));
 
 const router = createBrowserRouter([
+  {
+    // Staff-only menu management: its own screen, without the public layout.
+    path: '/admin',
+    element: (
+      <Suspense fallback={<div className="min-h-dvh bg-ivory" aria-hidden="true" />}>
+        <Admin />
+      </Suspense>
+    ),
+    errorElement: <RootError />,
+  },
   {
     path: '/',
     element: <Layout />,
@@ -36,7 +48,7 @@ const router = createBrowserRouter([
   },
 ]);
 
-/** Root component: motion defaults, UI and cart providers, and the router. */
+/** Root component: motion defaults, UI, menu and cart providers, and the router. */
 export default function App() {
   return (
     // reducedMotion="user": visitors who ask their OS for less motion get fades only, no movement.
@@ -44,9 +56,11 @@ export default function App() {
       {/* `strict` forbids the heavy `motion.*` components; use the light `m.*` ones. */}
       <LazyMotion features={loadMotionFeatures} strict>
         <UiProvider>
-          <CartProvider>
-            <RouterProvider router={router} />
-          </CartProvider>
+          <MenuProvider>
+            <CartProvider>
+              <RouterProvider router={router} />
+            </CartProvider>
+          </MenuProvider>
         </UiProvider>
       </LazyMotion>
     </MotionConfig>

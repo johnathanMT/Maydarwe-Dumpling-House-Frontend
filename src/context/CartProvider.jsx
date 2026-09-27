@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CART_STORAGE_KEY,
   addOne,
+  buildCatalog,
+  carryOverEntries,
   findOrderable,
   readStoredCart,
   removeEntry,
@@ -10,6 +12,7 @@ import {
   writeStoredCart,
 } from '../lib/cart';
 import { useUiActions } from './useUi';
+import { useMenu } from './useMenu';
 import { CartActionsContext, CartStateContext } from './useCart';
 
 /** @import { CartActions, CartEntry } from '../types' */
@@ -22,7 +25,16 @@ import { CartActionsContext, CartStateContext } from './useCart';
  */
 export function CartProvider({ children }) {
   const { showToast } = useUiActions();
-  const [entries, setEntries] = useState(/** @type {() => CartEntry[]} */ (readStoredCart));
+  const { items } = useMenu();
+  const catalog = useMemo(() => buildCatalog(items), [items]);
+  const [entries, setEntries] = useState(/** @type {() => CartEntry[]} */ (() => readStoredCart(catalog)));
+
+  // The menu changed (usually: the live menu replaced the built-in one): carry the cart over.
+  const [cartCatalog, setCartCatalog] = useState(catalog);
+  if (cartCatalog !== catalog) {
+    setCartCatalog(catalog);
+    setEntries((prev) => carryOverEntries(prev, cartCatalog, catalog));
+  }
 
   useEffect(() => {
     writeStoredCart(entries);
@@ -32,20 +44,20 @@ export function CartProvider({ children }) {
   useEffect(() => {
     /** @param {StorageEvent} event */
     const onStorage = (event) => {
-      if (event.key === CART_STORAGE_KEY) setEntries(readStoredCart());
+      if (event.key === CART_STORAGE_KEY) setEntries(readStoredCart(catalog));
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [catalog]);
 
   const addItem = useCallback(
     /** @type {CartActions['addItem']} */ (item) => {
-      const dish = findOrderable(item?.id);
+      const dish = findOrderable(item?.id, catalog);
       if (!dish) return;
       setEntries((prev) => addOne(prev, dish.id));
       showToast({ id: dish.id, name: dish.name });
     },
-    [showToast]
+    [catalog, showToast]
   );
 
   const updateQuantity = useCallback(
@@ -59,7 +71,7 @@ export function CartProvider({ children }) {
   );
   const clearCart = useCallback(() => setEntries([]), []);
 
-  const state = useMemo(() => toCartState(entries), [entries]);
+  const state = useMemo(() => toCartState(entries, catalog), [entries, catalog]);
   /** @type {CartActions} */
   const actions = useMemo(
     () => ({ addItem, updateQuantity, removeItem, clearCart }),

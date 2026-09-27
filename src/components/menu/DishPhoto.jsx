@@ -1,10 +1,10 @@
 import OptimizedImage from '../ui/OptimizedImage';
-import { photoFor } from '../../assets/photos';
+import { dishPicture } from '../../assets/photos';
 import { CATEGORY_ICONS } from './categoryIcons';
 
 /** @import { CategoryId, MenuItem } from '../../types' */
 
-/** @type {Record<CategoryId, string>} */
+/** @type {Record<CategoryId, string>} Built-in categories; others use the dumplings wash. */
 const FALLBACK_WASH = {
   mala: 'from-secondary-700 via-primary-800 to-ink-950',
   noodles: 'from-ink-800 via-ink-900 to-ink-950',
@@ -25,7 +25,7 @@ const CARD_SIZES = '(min-width: 1280px) 384px, (min-width: 1024px) 31vw, (min-wi
 export default function DishPhoto({ item, alt, className = '' }) {
   const wash = FALLBACK_WASH[item.category] ?? FALLBACK_WASH.dumplings;
   const Icon = CATEGORY_ICONS[item.category] ?? CATEGORY_ICONS.dumplings;
-  const photo = photoFor(item.photo);
+  const photo = dishPicture(item);
 
   return (
     <div className={`relative aspect-square overflow-hidden bg-ivory ${item.inStock ? '' : 'grayscale'} ${className}`}>

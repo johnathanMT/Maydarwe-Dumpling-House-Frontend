@@ -180,6 +180,10 @@
     "notFound": {
       "title": "Page not found | Maydarwe Dumpling House",
       "description": "This page does not exist."
+    },
+    "admin": {
+      "title": "Menu admin | Maydarwe Dumpling House",
+      "description": "Staff-only menu management."
     }
   }
 }

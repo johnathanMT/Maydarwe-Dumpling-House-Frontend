@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useCartActions } from '../context/useCart';
+import { useMenu } from '../context/useMenu';
 import { useUiActions } from '../context/useUi';
 import { useLang } from '../lib/businessHours';
 import { usePageMeta } from '../lib/seo';
@@ -14,7 +15,8 @@ import Button from '../components/ui/Button';
 import CtaBanner from '../components/ui/CtaBanner';
 import SectionHeading from '../components/ui/SectionHeading';
 import { RevealGroup, RevealItem } from '../components/ui/Reveal';
-import { CATEGORIES, FEATURED_ITEMS, pickLocale } from '../data/menu';
+import { CATEGORIES, pickLocale } from '../data/menu';
+import { featuredItems } from '../lib/liveMenu';
 import { FEATURED_SECTION_PHOTO } from '../assets/photos/remote';
 
 export default function Home() {
@@ -23,6 +25,7 @@ export default function Home() {
   const { openOrder } = useUiActions();
   const language = useLang();
   const [addedId, onAdd] = useAddedFlash(addItem);
+  const { items } = useMenu();
   usePageMeta('home', { path: '/' });
 
   return (
@@ -54,7 +57,7 @@ export default function Home() {
             }
           />
           <RevealGroup className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-8">
-            {FEATURED_ITEMS.map((item) => (
+            {featuredItems(items).map((item) => (
               <RevealItem
                 key={item.id}
                 className="h-full [&_article]:bg-white/80 [&_article]:shadow-lift [&_article]:ring-white/55 [&_article]:backdrop-blur-md"

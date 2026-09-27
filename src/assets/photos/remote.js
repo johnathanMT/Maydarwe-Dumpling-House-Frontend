@@ -41,6 +41,30 @@ function cloudinaryPicture({ version, publicId, width, height, widths }) {
 
 const CARD_WIDTHS = [360, 720, 960];
 
+const UPLOAD_URL = /^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\//i;
+
+/**
+ * A `picture` for any Cloudinary image URL (e.g. a dish photo set in /admin),
+ * resized the same way as the official plates. Only Cloudinary is allowed by the
+ * CSP (img-src), so any other URL gives undefined.
+ * @param {string | null | undefined} url
+ * @returns {Picture | undefined}
+ */
+export function pictureFromCloudinaryUrl(url) {
+  if (!url || !UPLOAD_URL.test(url)) return undefined;
+  /**
+   * @param {string} format
+   * @param {number} w
+   */
+  const at = (format, w) => url.replace('/image/upload/', `/image/upload/f_${format},q_auto,c_limit,w_${w}/`);
+  /** @param {string} format */
+  const srcset = (format) => CARD_WIDTHS.map((w) => `${at(format, w)} ${w}w`).join(', ');
+  return {
+    sources: { avif: srcset('avif'), webp: srcset('webp'), jpeg: srcset('jpg') },
+    img: { src: at('jpg', CARD_WIDTHS[CARD_WIDTHS.length - 1] ?? 960) },
+  };
+}
+
 /** Official dish plates. Keys match `photo` on MENU_ITEMS. */
 export const DISH_PHOTOS = {
   chickenPotStuck: cloudinaryPicture({

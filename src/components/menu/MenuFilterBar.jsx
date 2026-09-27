@@ -10,7 +10,7 @@ import { SWIPE_ROW } from './swipeRow';
 /**
  * @typedef {object} MenuFilter
  * @property {MenuFilterId} id 'all' or a category id.
- * @property {string} labelKey Translation key for the button text.
+ * @property {string} label Button text, already translated.
  */
 
 /**
@@ -34,7 +34,7 @@ export default function MenuFilterBar({ filters, active, onChange, count }) {
           data-lenis-prevent-horizontal
           className={`no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 ${SWIPE_ROW}`}
         >
-          {filters.map(({ id, labelKey }) => {
+          {filters.map(({ id, label }) => {
             const isActive = active === id;
             return (
               <button
@@ -56,7 +56,7 @@ export default function MenuFilterBar({ filters, active, onChange, count }) {
                     transition={{ duration: 0.35, ease: EASE_OUT }}
                   />
                 ) : null}
-                <span className="relative">{t(labelKey)}</span>
+                <span className="relative">{label}</span>
               </button>
             );
           })}

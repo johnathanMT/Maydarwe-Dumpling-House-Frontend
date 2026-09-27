@@ -4,7 +4,7 @@
  * Each value is a `picture` object: { sources: { avif, webp, jpeg }, img: { src, w, h } }.
  */
 import prawnPanFried from './prawn-pan-fried.jpg?w=160;360;720;960&format=avif;webp;jpg&as=picture';
-import { DISH_PHOTOS } from './remote.js';
+import { DISH_PHOTOS, pictureFromCloudinaryUrl } from './remote.js';
 
 /** @import { Picture } from '../../types' */
 
@@ -42,4 +42,13 @@ export const ABOUT_PHOTO = prawnPanFried;
  */
 export function photoFor(key) {
   return key ? PHOTOS[key] : undefined;
+}
+
+/**
+ * A dish's photo: its Cloudinary image URL (live menu) first, else its built-in `photo` key.
+ * @param {{ photo?: string, imageUrl?: string | null }} dish
+ * @returns {Picture | undefined}
+ */
+export function dishPicture({ photo, imageUrl }) {
+  return pictureFromCloudinaryUrl(imageUrl) ?? photoFor(photo);
 }

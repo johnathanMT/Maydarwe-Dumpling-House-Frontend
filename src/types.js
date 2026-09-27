@@ -10,19 +10,24 @@
  * @typedef {{ en: string, my: string }} Localized
  */
 
-/** @typedef {'dumplings' | 'mala' | 'noodles'} CategoryId */
+/**
+ * Category id: 'dumplings', 'mala' or 'noodles' for the built-in categories;
+ * a live menu can add others (see src/lib/liveMenu.js).
+ * @typedef {string} CategoryId
+ */
 /** @typedef {'prawn' | 'pork' | 'chicken'} MeatType */
 
 /**
- * One dish on the menu (src/data/menu.js).
+ * One dish on the menu (src/data/menu.js, or the live menu via src/lib/liveMenu.js).
  * @typedef {object} MenuItem
- * @property {string} id Lowercase slug, also the cart key.
+ * @property {string} id Lowercase slug (built-in) or the backend id as a string (live); also the cart key.
  * @property {CategoryId} category
  * @property {MeatType | null} meatType Shown as a badge on the photo; null = no single main meat.
  * @property {number} price In Myanmar kyat.
  * @property {boolean} inStock
  * @property {boolean} [featured] Shown in "House favourites" on the home page.
  * @property {string} [photo] Key in PHOTOS (src/assets/photos/index.js); without one the card shows a coloured placeholder.
+ * @property {string | null} [imageUrl] Cloudinary photo from the live menu; wins over `photo`.
  * @property {Localized} name
  * @property {Localized} blurb
  * @property {Localized} [note] Small extra line under the blurb (e.g. "ask for extra chili").
@@ -48,6 +53,7 @@
  * @property {Localized} name
  * @property {number} price
  * @property {string} [photo]
+ * @property {string | null} [imageUrl]
  */
 
 /**

@@ -2,42 +2,49 @@
  * Cart rules, free of React so they can be read (and tested) on their own.
  *
  * The cart stores only { id, quantity }. Names, prices and photos are looked
- * up from MENU_ITEMS every time, so a saved cart can never show a stale or
- * tampered price, and a dish that goes out of stock drops out on the next load.
+ * up in the current menu (a Catalog) every time, so a saved cart can never show
+ * a stale or tampered price, and a dish that leaves the menu drops out.
  */
-import { MENU_ITEMS } from '../data/menu.js';
+import { sameDish } from './liveMenu.js';
 import { sanitizeId, sanitizeInteger } from './sanitize.js';
 
 /** @import { CartEntry, CartLine, CartState, MenuItem } from '../types' */
+
+/** The current menu's dishes by id. @typedef {Map<string, MenuItem>} Catalog */
 
 export const CART_STORAGE_KEY = 'maydarwe-cart-v1';
 export const MAX_QUANTITY = 20;
 /** At most this many rows are read back from storage (guards against a huge tampered value). */
 const MAX_ENTRIES = 50;
 
-/** @type {Map<string, MenuItem>} */
-const CATALOG = new Map(MENU_ITEMS.map((item) => [item.id, /** @type {MenuItem} */ (item)]));
+/**
+ * @param {MenuItem[]} items
+ * @returns {Catalog}
+ */
+export const buildCatalog = (items) => new Map(items.map((item) => [item.id, item]));
 
 /**
  * The in-stock menu item with this id, or undefined.
  * @param {unknown} id
+ * @param {Catalog} catalog
  */
-export function findOrderable(id) {
-  const item = CATALOG.get(sanitizeId(id));
+export function findOrderable(id, catalog) {
+  const item = catalog.get(sanitizeId(id));
   return item?.inStock ? item : undefined;
 }
 
 /**
  * Accept only known, in-stock dishes with a sane quantity; merge duplicates.
  * @param {unknown} raw Anything (usually parsed JSON from storage).
+ * @param {Catalog} catalog
  * @returns {CartEntry[]}
  */
-export function normalizeEntries(raw) {
+export function normalizeEntries(raw, catalog) {
   if (!Array.isArray(raw)) return [];
   /** @type {Map<string, number>} */
   const merged = new Map();
   for (const entry of raw.slice(0, MAX_ENTRIES)) {
-    const item = findOrderable(entry?.id);
+    const item = findOrderable(entry?.id, catalog);
     if (!item) continue;
     const quantity = sanitizeInteger(entry?.quantity, { min: 0, max: MAX_QUANTITY });
     if (quantity < 1) continue;
@@ -46,11 +53,14 @@ export function normalizeEntries(raw) {
   return Array.from(merged, ([id, quantity]) => ({ id, quantity }));
 }
 
-/** @returns {CartEntry[]} */
-export function readStoredCart() {
+/**
+ * @param {Catalog} catalog
+ * @returns {CartEntry[]}
+ */
+export function readStoredCart(catalog) {
   try {
     const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-    return raw ? normalizeEntries(JSON.parse(raw)) : [];
+    return raw ? normalizeEntries(JSON.parse(raw), catalog) : [];
   } catch {
     return [];
   }
@@ -106,16 +116,36 @@ export function removeEntry(entries, id) {
 }
 
 /**
+ * Carries the cart over to a new menu (e.g. the built-in menu → the live one):
+ * a dish missing from `to` is matched by name in `from`, else dropped.
+ * @param {CartEntry[]} entries
+ * @param {Catalog} from The menu the entries were made with.
+ * @param {Catalog} to
+ * @returns {CartEntry[]}
+ */
+export function carryOverEntries(entries, from, to) {
+  const toItems = [...to.values()];
+  const moved = entries.map(({ id, quantity }) => ({
+    id: to.has(id) ? id : (sameDish(from.get(id), toItems)?.id ?? id),
+    quantity,
+  }));
+  return normalizeEntries(moved, to);
+}
+
+/**
  * Rows ready to render, plus totals.
  * @param {CartEntry[]} entries
+ * @param {Catalog} catalog
  * @returns {CartState}
  */
-export function toCartState(entries) {
+export function toCartState(entries, catalog) {
   /** @type {CartLine[]} */
   const lines = [];
   for (const { id, quantity } of entries) {
-    const item = CATALOG.get(id);
-    if (item) lines.push({ id, quantity, name: item.name, price: item.price, photo: item.photo });
+    const item = catalog.get(id);
+    if (item) {
+      lines.push({ id, quantity, name: item.name, price: item.price, photo: item.photo, imageUrl: item.imageUrl });
+    }
   }
   return {
     lines,
