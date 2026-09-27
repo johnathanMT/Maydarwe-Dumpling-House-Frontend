@@ -8,6 +8,7 @@ import 'lenis/dist/lenis.css';
 import './index.css';
 import App from './App';
 import { reloadOnce } from './lib/chunkReload';
+import { matchAdminPath } from './lib/adminPath';
 
 // Vite fires this when a lazy route's chunk fails to load (usually a stale tab after a deploy).
 window.addEventListener('vite:preloadError', (event) => {
@@ -17,8 +18,14 @@ window.addEventListener('vite:preloadError', (event) => {
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html is missing <div id="root">');
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+// The admin page lives at a secret path known only as a hash (src/lib/adminPath.js):
+// check this address first, then render. Any failure just means "not the admin page".
+matchAdminPath(window.location.pathname)
+  .catch(() => null)
+  .then((adminPath) =>
+    createRoot(root).render(
+      <StrictMode>
+        <App adminPath={adminPath} />
+      </StrictMode>
+    )
+  );

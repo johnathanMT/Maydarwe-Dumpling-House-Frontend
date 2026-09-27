@@ -26,7 +26,10 @@ export default function CartToast() {
               <ShoppingBag className="h-4 w-4" strokeWidth={2} />
             </span>
             <p className="min-w-0 flex-1 text-sm font-semibold text-ink-900">
-              <span className="block truncate">{pickLocale(toast.name, language)}</span>
+              <span className="block truncate">
+                {pickLocale(toast.name, language)}
+                {toast.size ? ` (${toast.size})` : ''}
+              </span>
               <span className="block text-xs font-medium text-ink-500">{t('ui.toastAdded')}</span>
             </p>
             <button

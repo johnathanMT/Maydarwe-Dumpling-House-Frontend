@@ -4,9 +4,9 @@ import {
   addOne,
   buildCatalog,
   carryOverEntries,
-  findOrderable,
   readStoredCart,
   removeEntry,
+  resolveOrderable,
   setQuantity,
   toCartState,
   writeStoredCart,
@@ -51,22 +51,23 @@ export function CartProvider({ children }) {
   }, [catalog]);
 
   const addItem = useCallback(
-    /** @type {CartActions['addItem']} */ (item) => {
-      const dish = findOrderable(item?.id, catalog);
-      if (!dish) return;
-      setEntries((prev) => addOne(prev, dish.id));
-      showToast({ id: dish.id, name: dish.name });
+    /** @type {CartActions['addItem']} */ (item, size) => {
+      const found = resolveOrderable(item?.id, size, catalog);
+      if (!found) return;
+      const { item: dish, size: option } = found;
+      setEntries((prev) => addOne(prev, dish.id, option?.name));
+      showToast({ id: dish.id, name: dish.name, ...(option ? { size: option.name } : {}) });
     },
     [catalog, showToast]
   );
 
   const updateQuantity = useCallback(
-    /** @type {CartActions['updateQuantity']} */ (id, quantity) =>
-      setEntries((prev) => setQuantity(prev, id, quantity)),
+    /** @type {CartActions['updateQuantity']} */ (key, quantity) =>
+      setEntries((prev) => setQuantity(prev, key, quantity)),
     []
   );
   const removeItem = useCallback(
-    /** @type {CartActions['removeItem']} */ (id) => setEntries((prev) => removeEntry(prev, id)),
+    /** @type {CartActions['removeItem']} */ (key) => setEntries((prev) => removeEntry(prev, key)),
     []
   );
   const clearCart = useCallback(() => setEntries([]), []);

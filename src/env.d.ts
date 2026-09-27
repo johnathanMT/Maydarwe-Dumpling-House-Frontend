@@ -11,6 +11,8 @@ declare module '*&as=picture' {
 
 /** Build-time settings (only MAYDARWE_PUBLIC_* reach the browser; see vite.config.js). */
 interface ImportMetaEnv {
-  /** Backend origin; defaults to the Render deployment (src/lib/adminApi.js). */
+  /** API base URL; defaults to '' (same origin: /api is proxied to the backend). See src/lib/adminApi.js. */
   readonly MAYDARWE_PUBLIC_API_URL?: string;
+  /** Salted SHA-256 of MAYDARWE_ADMIN_PATH, set by vite.config.js ('' = no admin page). */
+  readonly MAYDARWE_ADMIN_PATH_SHA256: string;
 }

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+import { loadEnv } from 'vite';
 
 /**
  * End-to-end smoke tests (tests/e2e). They run against the real production
@@ -14,6 +15,10 @@ import { defineConfig, devices } from '@playwright/test';
 if (!existsSync(new URL('./dist/index.html', import.meta.url))) {
   throw new Error('No production build found: run `npm run build` before `npm run test:e2e`.');
 }
+
+// The admin page's secret path, read the way the build reads it (env var or .env files),
+// so tests/e2e/admin.spec.js can open it. `npm run verify` sets a test path for both.
+process.env.MAYDARWE_ADMIN_PATH ??= loadEnv('production', process.cwd(), 'MAYDARWE_ADMIN_PATH').MAYDARWE_ADMIN_PATH;
 
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}`;

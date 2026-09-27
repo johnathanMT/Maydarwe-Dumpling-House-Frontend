@@ -9,8 +9,7 @@ import { cartButton, expect, test } from './fixtures.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
-const API = 'https://maydarwe3dbackend.onrender.com';
-const CORS = { 'Access-Control-Allow-Origin': '*' };
+const MENU_API = '**/api/menu-items';
 
 const LIVE = [
   {
@@ -34,7 +33,10 @@ const LIVE = [
     description: 'House-brewed, not too sweet.',
     descriptionMy: 'အိမ်လုပ်၊ သိပ်မချို။',
     taste: { sweet: 2, sour: 2, salty: 0, spicy: 0 },
-    sizes: [],
+    sizes: [
+      { name: 'Regular', price: 2500 },
+      { name: 'Large', price: 3500 },
+    ],
     imageUrl: null,
   },
 ];
@@ -44,9 +46,9 @@ const LIVE = [
  * @param {{ delayMs?: number }} [options]
  */
 async function serveLiveMenu(page, { delayMs = 0 } = {}) {
-  await page.route(`${API}/api/menu-items`, async (route) => {
+  await page.route(MENU_API, async (route) => {
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(LIVE) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LIVE) });
   });
 }
 
@@ -87,7 +89,7 @@ test('the next visit shows the last live menu straight away, even if the backend
   await page.goto('/menu');
   await expect(page.getByRole('heading', { level: 3, name: 'Iced Lemon Tea' })).toBeVisible();
 
-  await page.unroute(`${API}/api/menu-items`);
+  await page.unroute(MENU_API);
   await page.reload();
   await expect(page.getByRole('heading', { level: 3, name: 'Iced Lemon Tea' })).toBeVisible();
   await expect(dishHeadings(page)).toHaveCount(LIVE.length);
@@ -117,4 +119,27 @@ test('without the backend the built-in menu is shown', async ({ page }) => {
   await page.goto('/menu');
   const orderable = MENU_ITEMS.filter((item) => item.inStock);
   await expect(page.getByRole('main').getByRole('button', { name: /^Add to cart/ })).toHaveCount(orderable.length);
+});
+
+test('sizes and taste levels saved in the admin are shown, and the chosen size goes in the cart', async ({ page }) => {
+  await serveLiveMenu(page);
+  await page.goto('/menu');
+
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Iced Lemon Tea' }) });
+  const tastes = card.getByRole('list', { name: 'Taste' });
+  await expect(tastes.getByRole('listitem')).toHaveCount(2);
+  await expect(tastes).toContainText('Sweet');
+  await expect(tastes).toContainText('2 of 5');
+
+  const sizes = card.getByRole('group', { name: 'Choose a size' });
+  await expect(sizes.getByRole('radio')).toHaveCount(2);
+  await expect(sizes.getByRole('radio', { name: /Regular/ })).toBeChecked();
+  await sizes.getByText('Large').click();
+  await expect(card.getByText('Ks 3,500').first()).toBeVisible();
+
+  await card.getByRole('button', { name: /^Add to cart/ }).click();
+  await cartButton(page).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.getByText('Iced Lemon Tea (Large)')).toBeVisible();
+  await expect(drawer.getByText('Ks 3,500').first()).toBeVisible();
 });

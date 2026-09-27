@@ -9,11 +9,13 @@
  *   - an inline <script> in index.html other than the JSON-LD data block
  *     (it would be blocked by the CSP anyway, but it means something is wrong),
  *   - an unfilled {{TOKEN}} placeholder.
+ *   - the secret admin path (MAYDARWE_ADMIN_PATH): only its hash may ship.
  * It also confirms /.well-known/security.txt was generated.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEnv } from 'vite';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 
@@ -65,6 +67,10 @@ function* walk(dir) {
 const errors = [];
 let scanned = 0;
 
+const adminPath = loadEnv('production', fileURLToPath(new URL('..', import.meta.url)), 'MAYDARWE_ADMIN_PATH')
+  .MAYDARWE_ADMIN_PATH?.trim()
+  .replace(/\/+$/, '');
+
 for (const file of walk(DIST)) {
   const rel = relative(DIST, file);
   if (rel.endsWith('.map')) {
@@ -78,6 +84,8 @@ for (const file of walk(DIST)) {
     const match = pattern.exec(text);
     if (match) errors.push(`${rel}: looks like a ${label} ("${match[0].slice(0, 12)}…").`);
   }
+  if (adminPath && text.includes(adminPath))
+    errors.push(`${rel}: contains the secret admin path (only its hash may ship).`);
 }
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
@@ -102,4 +110,6 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log(`✓ Deploy output clean: ${scanned} files scanned, no secrets, no source maps, no inline scripts.`);
+console.log(
+  `✓ Deploy output clean: ${scanned} files scanned, no secrets, no source maps, no inline scripts${adminPath ? ', admin path not exposed' : ''}.`
+);

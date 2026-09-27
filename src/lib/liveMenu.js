@@ -17,7 +17,7 @@
  */
 import { CATEGORIES, MENU_ITEMS } from '../data/menu.js';
 
-/** @import { Category, CategoryId, MenuItem } from '../types' */
+/** @import { Category, CategoryId, MenuItem, SizeOption, TasteProfile } from '../types' */
 /** @import { AdminMenuItem } from './adminApi' */
 
 /**
@@ -29,6 +29,8 @@ import { CATEGORIES, MENU_ITEMS } from '../data/menu.js';
 
 export const MENU_CACHE_KEY = 'maydarwe-menu-v1';
 const MAX_ITEMS = 200;
+const MAX_SIZES = 10;
+const TASTE_KEYS = /** @type {const} */ (['sweet', 'sour', 'salty', 'spicy']);
 
 /** @param {string} name */
 const normalizeName = (name) => name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -70,6 +72,41 @@ function text(value, max) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {number} An integer level 0–5 (anything else counts as 0).
+ */
+const level = (value) => (Number.isInteger(value) ? Math.min(5, Math.max(0, /** @type {number} */ (value))) : 0);
+
+/**
+ * @param {any} raw
+ * @returns {TasteProfile | null} Null when no taste has a level above 0.
+ */
+function parseTaste(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const taste = { sweet: level(raw.sweet), sour: level(raw.sour), salty: level(raw.salty), spicy: level(raw.spicy) };
+  return TASTE_KEYS.some((key) => taste[key] > 0) ? taste : null;
+}
+
+/**
+ * Valid sizes only, first of each name kept.
+ * @param {unknown} raw
+ * @returns {SizeOption[]}
+ */
+function parseSizes(raw) {
+  if (!Array.isArray(raw)) return [];
+  /** @type {SizeOption[]} */
+  const sizes = [];
+  for (const entry of raw.slice(0, MAX_SIZES)) {
+    const name = text(entry?.name, 30);
+    const price = entry?.price;
+    if (!name || typeof price !== 'number' || !Number.isFinite(price) || price < 0) continue;
+    if (sizes.some((size) => size.name.toLowerCase() === name.toLowerCase())) continue;
+    sizes.push({ name, price });
+  }
+  return sizes;
+}
+
+/**
  * One API item, checked; null when it isn't a usable dish.
  * @param {any} raw
  * @returns {AdminMenuItem | null}
@@ -90,8 +127,8 @@ function parseApiItem(raw) {
     price,
     description: text(raw.description, 1000),
     descriptionMy: text(raw.descriptionMy, 1000),
-    taste: { sweet: 0, sour: 0, salty: 0, spicy: 0 },
-    sizes: [],
+    taste: parseTaste(raw.taste) ?? { sweet: 0, sour: 0, salty: 0, spicy: 0 },
+    sizes: parseSizes(raw.sizes),
     imageUrl: imageUrl?.startsWith('https://') ? imageUrl : null,
     createdAt: '',
     updatedAt: '',
@@ -133,6 +170,8 @@ export function menuFromApi(list, source) {
       inStock: true,
       featured: builtin?.item.featured ?? false,
       imageUrl: api.imageUrl,
+      taste: parseTaste(api.taste),
+      sizes: api.sizes,
       name: { en: api.name, my: api.nameMy ?? api.name },
       blurb: { en: api.description ?? '', my: api.descriptionMy ?? api.description ?? '' },
       ...(builtin?.item.note ? { note: builtin.item.note } : {}),

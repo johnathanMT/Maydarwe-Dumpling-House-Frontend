@@ -11,7 +11,7 @@ import { SWIPE_ROW } from './swipeRow';
  * @param {MenuItem[]} props.items
  * @param {Language} props.language
  * @param {string | null} props.addedId Dish whose button shows "Added" right now.
- * @param {(item: MenuItem) => void} props.onAdd
+ * @param {(item: MenuItem, size?: string) => void} props.onAdd
  */
 export default function MenuGrid({ items, language, addedId, onAdd }) {
   return (

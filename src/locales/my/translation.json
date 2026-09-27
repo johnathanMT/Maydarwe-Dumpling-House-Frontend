@@ -115,7 +115,14 @@
         "prawn": "ပုဇွန်",
         "pork": "ဝက်သား",
         "chicken": "ကြက်သား"
-      }
+      },
+      "chooseSize": "အရွယ်အစား ရွေးပါ",
+      "taste": "အရသာ",
+      "tasteLevel": "၅ ထဲမှ {{level}}",
+      "tasteSweet": "ချို",
+      "tasteSour": "ချဉ်",
+      "tasteSalty": "ငန်",
+      "tasteSpicy": "စပ်"
     },
     "about": {
       "kicker": "ကျွန်ုပ်တို့၏ ဇာတ်လမ်း",

@@ -58,8 +58,8 @@ const PRODUCTION_DIRECTIVES = {
   'child-src': ["'self'", 'blob:'],
   // The 3D dumpling model (.glb) is hosted on Cloudinary. Its embedded textures
   // are unpacked into blob: URLs that three.js then fetch()es.
-  // The backend API (menu, 3D generation) is hosted on Render.
-  'connect-src': ["'self'", 'blob:', 'https://res.cloudinary.com', 'https://maydarwe3dbackend.onrender.com'],
+  // The backend API is reached same-origin: /api/* is rewritten to Render by vercel.json.
+  'connect-src': ["'self'", 'blob:', 'https://res.cloudinary.com'],
   // Trusted Types: the browser refuses to turn strings into HTML or script
   // (innerHTML, eval-like sinks, worker URLs) unless they pass the one "default"
   // policy in src/lib/trustedTypes.js. This closes DOM-based XSS even if a

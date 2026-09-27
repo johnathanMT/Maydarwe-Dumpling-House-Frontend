@@ -14,8 +14,8 @@ export function useAddedFlash(addItem) {
   const timer = useRef(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const onAdd = useCallback(
-    /** @type {CartActions['addItem']} */ (item) => {
-      addItem(item);
+    /** @type {CartActions['addItem']} */ (item, size) => {
+      addItem(item, size);
       setAddedId(item.id);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setAddedId(null), 1400);

@@ -24,7 +24,7 @@ import { inputClass } from './fieldStyles';
 /** @import { AdminMenuItem, MenuItemInput } from '../../lib/adminApi' */
 
 const ALL = '';
-const SIGNED_OUT_NOTICE = 'Your admin key is no longer accepted. Please sign in again.';
+const SIGNED_OUT_NOTICE = 'Your session has ended. Please sign in again.';
 
 /**
  * Same order as the backend: category, then name.
@@ -47,10 +47,10 @@ function LoadingCards() {
 /**
  * The signed-in admin screen: every menu item, with add, edit and delete.
  * @param {object} props
- * @param {string} props.adminKey
+ * @param {import('../../lib/adminApi').AdminSession} props.session
  * @param {(notice?: string) => void} props.onSignOut
  */
-export default function AdminDashboard({ adminKey, onSignOut }) {
+export default function AdminDashboard({ session, onSignOut }) {
   const id = useId();
   const [items, setItems] = useState(/** @type {AdminMenuItem[] | null} */ (null));
   const [loading, setLoading] = useState(true);
@@ -136,11 +136,11 @@ export default function AdminDashboard({ adminKey, onSignOut }) {
   /** @param {MenuItemInput} input */
   async function save(input) {
     if (editing) {
-      const saved = await guarded(() => updateMenuItem(adminKey, editing.id, input));
+      const saved = await guarded(() => updateMenuItem(editing.id, input));
       setItems((list) => (list ?? []).map((item) => (item.id === saved.id ? saved : item)).sort(byCategoryThenName));
       setToast(`Saved changes to “${saved.name}”.`);
     } else {
-      const saved = await guarded(() => createMenuItem(adminKey, input));
+      const saved = await guarded(() => createMenuItem(input));
       setItems((list) => [...(list ?? []), saved].sort(byCategoryThenName));
       setToast(`Added “${saved.name}” to the menu.`);
     }
@@ -150,7 +150,7 @@ export default function AdminDashboard({ adminKey, onSignOut }) {
   /** @param {AdminMenuItem} item */
   async function remove(item) {
     try {
-      await guarded(() => deleteMenuItem(adminKey, item.id));
+      await guarded(() => deleteMenuItem(item.id));
     } catch (error) {
       // Already gone: the goal is met, so just tidy up the list.
       if (!(error instanceof ApiError && error.status === 404)) throw error;
@@ -176,7 +176,7 @@ export default function AdminDashboard({ adminKey, onSignOut }) {
           />
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-lg font-semibold leading-tight text-ink-900">Maydarwe admin</p>
-            <p className="truncate text-xs text-ink-500">Menu management</p>
+            <p className="truncate text-xs text-ink-500">Signed in as {session.username}</p>
           </div>
           <a
             href="/menu"

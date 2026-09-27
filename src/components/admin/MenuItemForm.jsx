@@ -420,7 +420,7 @@ export default function MenuItemForm({ item, categories, onSubmit, onClose, clos
             hint={
               Number.isFinite(priceNumber) && priceNumber > 0
                 ? `Shows as Ks ${priceNumber.toLocaleString('en-US')}`
-                : 'Whole kyat, without "Ks".'
+                : 'Whole kyat, without "Ks". If you add sizes below, guests pay the size price.'
             }
             errors={errors.price}
           >

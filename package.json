@@ -19,7 +19,7 @@
     "check": "node scripts/check-i18n.mjs && node scripts/check-security.mjs && node scripts/sync-vercel-headers.mjs --check && tsc -p tsconfig.json",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "verify": "npm run format:check && npm run lint && npm run check && npm run build && npm run test:e2e",
+    "verify": "npm run format:check && npm run lint && npm run check && MAYDARWE_ADMIN_PATH=${MAYDARWE_ADMIN_PATH:-/staff-e2e-test-console} npm run build && MAYDARWE_ADMIN_PATH=${MAYDARWE_ADMIN_PATH:-/staff-e2e-test-console} npm run test:e2e",
     "headers": "node scripts/sync-vercel-headers.mjs",
     "security": "node scripts/check-security.mjs",
     "audit": "npm audit --omit=dev --audit-level=high",

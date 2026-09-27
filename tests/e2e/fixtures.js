@@ -5,7 +5,7 @@ import { test as base, expect } from '@playwright/test';
  * Shared test setup.
  *
  * - Hermetic network: the site's third-party origins are answered from
- *   local fixtures (the menu API fails unless a test stubs it), and any
+ *   local fixtures (the /api backend fails unless a test stubs it), and any
  *   OTHER outside request fails the test (the site must never start calling
  *   a new origin without anyone noticing).
  * - Health checks after every test: no uncaught exceptions, no console
@@ -16,7 +16,6 @@ import { test as base, expect } from '@playwright/test';
 
 const DISH_JPG = readFileSync(new URL('./assets/dish.jpg', import.meta.url));
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
-const API_ORIGIN = 'https://maydarwe3dbackend.onrender.com';
 
 /** The English UI text, so assertions read like the page. */
 export const en = JSON.parse(readFileSync(new URL('../../src/locales/en/translation.json', import.meta.url), 'utf8'));
@@ -52,13 +51,20 @@ export const test = base.extend({
       if (message.type() !== 'error') return;
       // Our own 404 for the stubbed video is expected; everything else is not.
       if (/Failed to load resource: the server responded with a status of 404/.test(message.text())) return;
-      // Error statuses from the menu API (401, 500, …) are handled by the admin UI, and its tests assert that.
-      if (/^Failed to load resource/.test(message.text()) && message.location().url.startsWith(API_ORIGIN)) return;
+      // Error statuses from the API (401, 429, 500, …) are handled by the UI, and the tests assert that.
+      if (
+        /^Failed to load resource/.test(message.text()) &&
+        new URL(message.location().url || 'about:blank', 'http://x').pathname.startsWith('/api/')
+      )
+        return;
       health.errors.push(`console.error: ${message.text()}`);
     });
 
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
+      // Backend API (same-origin /api, proxied in production): unreachable unless a test stubs it,
+      // so the site shows its built-in menu.
+      if (LOCAL_HOSTS.has(url.hostname) && url.pathname.startsWith('/api/')) return route.abort('failed');
       if (LOCAL_HOSTS.has(url.hostname) || url.protocol === 'data:' || url.protocol === 'blob:') {
         return route.fallback();
       }
@@ -66,8 +72,6 @@ export const test = base.extend({
         if (url.pathname.includes('/video/') || url.pathname.endsWith('.glb')) return route.fulfill({ status: 404 });
         return route.fulfill({ status: 200, contentType: 'image/jpeg', body: DISH_JPG });
       }
-      // Menu API: unreachable unless a test stubs it (the site then shows its built-in menu).
-      if (url.origin === API_ORIGIN) return route.abort('failed');
       if (url.hostname === 'www.google.com' && url.pathname.startsWith('/maps')) {
         return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Map</title>' });
       }
@@ -83,6 +87,9 @@ export const test = base.extend({
 });
 
 export { expect };
+
+/** The admin page's secret path for this build (playwright.config.js loads it like vite.config.js). */
+export const ADMIN_PATH = process.env.MAYDARWE_ADMIN_PATH?.trim().replace(/\/+$/, '') ?? '';
 
 /**
  * The navbar cart button (its accessible name includes the item count).

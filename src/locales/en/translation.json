@@ -116,7 +116,14 @@
         "prawn": "Prawn",
         "pork": "Pork",
         "chicken": "Chicken"
-      }
+      },
+      "chooseSize": "Choose a size",
+      "taste": "Taste",
+      "tasteLevel": "{{level}} of 5",
+      "tasteSweet": "Sweet",
+      "tasteSour": "Sour",
+      "tasteSalty": "Salty",
+      "tasteSpicy": "Spicy"
     },
     "about": {
       "kicker": "Our story",

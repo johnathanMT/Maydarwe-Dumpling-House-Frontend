@@ -48,10 +48,10 @@ export default function CartDrawer() {
         <>
           <ul data-lenis-prevent className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
             {lines.map((line) => {
-              const name = pickLocale(line.name, language);
+              const name = `${pickLocale(line.name, language)}${line.size ? ` (${line.size})` : ''}`;
               const photo = dishPicture(line);
               return (
-                <li key={line.id} className="rounded-2xl border border-ink-100 p-4">
+                <li key={line.key} className="rounded-2xl border border-ink-100 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
                       {photo ? (
@@ -69,7 +69,7 @@ export default function CartDrawer() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeItem(line.id)}
+                      onClick={() => removeItem(line.key)}
                       aria-label={`${t('cart.remove')}: ${name}`}
                       className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500"
                     >
@@ -81,7 +81,7 @@ export default function CartDrawer() {
                       <button
                         type="button"
                         aria-label={`${t('cart.decrease')}: ${name}`}
-                        onClick={() => updateQuantity(line.id, line.quantity - 1)}
+                        onClick={() => updateQuantity(line.key, line.quantity - 1)}
                         className="grid h-12 w-12 place-items-center text-ink-800 hover:text-primary-700"
                       >
                         <Minus className="h-4 w-4" />
@@ -92,7 +92,7 @@ export default function CartDrawer() {
                       <button
                         type="button"
                         aria-label={`${t('cart.increase')}: ${name}`}
-                        onClick={() => updateQuantity(line.id, line.quantity + 1)}
+                        onClick={() => updateQuantity(line.key, line.quantity + 1)}
                         className="grid h-12 w-12 place-items-center text-ink-800 hover:text-primary-700"
                       >
                         <Plus className="h-4 w-4" />

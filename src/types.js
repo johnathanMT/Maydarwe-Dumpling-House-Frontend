@@ -28,6 +28,8 @@
  * @property {boolean} [featured] Shown in "House favourites" on the home page.
  * @property {string} [photo] Key in PHOTOS (src/assets/photos/index.js); without one the card shows a coloured placeholder.
  * @property {string | null} [imageUrl] Cloudinary photo from the live menu; wins over `photo`.
+ * @property {TasteProfile | null} [taste] Live menu only; null/absent when no level is set.
+ * @property {SizeOption[]} [sizes] Live menu only: when present, the guest picks one and pays its price.
  * @property {Localized} name
  * @property {Localized} blurb
  * @property {Localized} [note] Small extra line under the blurb (e.g. "ask for extra chili").
@@ -41,14 +43,23 @@
  */
 
 /**
- * What localStorage keeps for the cart: ids and quantities only.
- * @typedef {{ id: string, quantity: number }} CartEntry
+ * Taste levels, each 0 (none) to 5 (very strong).
+ * @typedef {{ sweet: number, sour: number, salty: number, spicy: number }} TasteProfile
+ */
+
+/** @typedef {{ name: string, price: number }} SizeOption */
+
+/**
+ * What localStorage keeps for the cart: ids, the chosen size (for dishes with sizes) and quantities only.
+ * @typedef {{ id: string, quantity: number, size?: string }} CartEntry
  */
 
 /**
  * A cart row ready to render; name, price and photo always come from the menu.
  * @typedef {object} CartLine
+ * @property {string} key Unique per dish + size; what quantity changes and removal refer to.
  * @property {string} id
+ * @property {string} [size] Chosen size name, for dishes sold in sizes.
  * @property {number} quantity
  * @property {Localized} name
  * @property {number} price
@@ -65,9 +76,9 @@
 
 /**
  * @typedef {object} CartActions
- * @property {(item: Pick<MenuItem, 'id'>) => void} addItem
- * @property {(id: string, quantity: number) => void} updateQuantity
- * @property {(id: string) => void} removeItem
+ * @property {(item: Pick<MenuItem, 'id'>, size?: string) => void} addItem `size`: the chosen size's name, for dishes with sizes.
+ * @property {(key: string, quantity: number) => void} updateQuantity `key`: CartLine.key.
+ * @property {(key: string) => void} removeItem
  * @property {() => void} clearCart
  */
 
@@ -83,6 +94,7 @@
  * @typedef {object} ToastPayload
  * @property {string} id
  * @property {Localized} name
+ * @property {string} [size]
  */
 
 export {};

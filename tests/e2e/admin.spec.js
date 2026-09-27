@@ -1,30 +1,32 @@
-import { expect, test } from './fixtures.js';
+import { ADMIN_PATH, expect, test } from './fixtures.js';
 
 /**
- * /admin menu manager, against an in-memory stand-in for the backend's
- * /api/menu-items (same status codes, X-Admin-Key rule and JSON shape).
- * Runs on the production build, so the CSP must allow the API origin too.
+ * The admin page at its secret path, against an in-memory stand-in for the backend
+ * (/api/admin/auth/* and /api/menu-items: same status codes, CSRF rule and JSON shape).
+ * Runs on the production build, so the CSP must allow everything it does.
  */
 
 /** @typedef {import('@playwright/test').Page} Page */
 /** @typedef {import('../../src/lib/adminApi.js').AdminMenuItem} AdminMenuItem */
 
-const API = 'https://maydarwe3dbackend.onrender.com';
-const KEY = 'test-admin-key';
+if (!ADMIN_PATH) {
+  throw new Error('Set MAYDARWE_ADMIN_PATH for both the build and the tests (npm run verify does this).');
+}
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key',
-};
+const USER = 'owner';
+const PASSWORD = 'correct horse battery staple';
+const CODE = '123456';
+const CSRF = 'csrf-token-from-server';
 
 /** @returns {AdminMenuItem} */
 const seedItem = () => ({
   id: 1,
   name: 'Pork Dumplings',
+  nameMy: null,
   category: 'Dumplings',
   price: 5000,
   description: 'Juicy and hand-folded.',
+  descriptionMy: null,
   taste: { sweet: 1, sour: 0, salty: 3, spicy: 0 },
   sizes: [{ name: 'Large', price: 9000 }],
   imageUrl: null,
@@ -33,90 +35,147 @@ const seedItem = () => ({
 });
 
 /**
- * Serves /api/menu-items from `items`, recording every write.
  * @param {Page} page
- * @param {{ items?: AdminMenuItem[] }} [options]
+ * @param {{ codeRequired?: boolean, signedIn?: boolean, lockAfter?: number }} [options]
  */
-async function fakeBackend(page, { items = [seedItem()] } = {}) {
-  /** @type {{ method: string, path: string, key: string | undefined, body: any }[]} */
-  const writes = [];
+async function fakeBackend(page, { codeRequired = true, signedIn = false, lockAfter = 99 } = {}) {
+  const state = {
+    signedIn,
+    failures: 0,
+    items: [seedItem()],
+    /** @type {{ method: string, path: string, csrf: string | undefined, body: any }[]} */
+    writes: [],
+    logouts: 0,
+  };
   let nextId = 100;
+  const session = {
+    username: USER,
+    csrfToken: CSRF,
+    expiresAt: '2099-01-01T00:00:00Z',
+    absoluteExpiresAt: '2099-01-01T00:00:00Z',
+  };
 
-  // Registered after the fixture's catch-all route, so it takes precedence for the API.
-  await page.route(`${API}/**`, async (route) => {
+  await page.route('**/api/**', async (route) => {
     const request = route.request();
     const method = request.method();
     const path = new URL(request.url()).pathname;
-    /** @type {(status: number, body?: unknown) => Promise<void>} */
-    const reply = (status, body) =>
+    /** @type {(status: number, body?: unknown, headers?: Record<string, string>) => Promise<void>} */
+    const reply = (status, body, headers = {}) =>
       route.fulfill({
         status,
-        headers: CORS,
+        headers,
         contentType: 'application/json',
         body: body === undefined ? '' : JSON.stringify(body),
       });
 
-    if (method === 'OPTIONS') return reply(204);
-    if (method === 'GET' && path === '/api/menu-items') return reply(200, items);
+    if (path === '/api/admin/auth/options') return reply(200, { codeRequired });
+    if (path === '/api/admin/auth/session') return state.signedIn ? reply(200, session) : reply(401, { status: 401 });
+    if (path === '/api/admin/auth/login') {
+      if (state.failures >= lockAfter) return reply(429, { status: 429 }, { 'Retry-After': '300' });
+      const body = request.postDataJSON();
+      if (body.username === USER && body.password === PASSWORD && (!codeRequired || body.code === CODE)) {
+        state.signedIn = true;
+        state.failures = 0;
+        return reply(200, session);
+      }
+      state.failures += 1;
+      return state.failures >= lockAfter
+        ? reply(429, { status: 429 }, { 'Retry-After': '300' })
+        : reply(401, { status: 401 });
+    }
+    if (path === '/api/admin/auth/logout') {
+      state.logouts += 1;
+      state.signedIn = false;
+      return reply(204);
+    }
+    if (method === 'GET' && path === '/api/menu-items') return reply(200, state.items);
 
-    const key = request.headers()['x-admin-key'];
-    writes.push({ method, path, key, body: request.postDataJSON() });
-    if (key !== KEY) return reply(401, { title: 'Missing or invalid X-Admin-Key header', status: 401 });
+    const csrf = request.headers()['x-csrf-token'];
+    state.writes.push({ method, path, csrf, body: request.postDataJSON() });
+    if (!state.signedIn) return reply(401, { status: 401 });
+    if (csrf !== CSRF) return reply(403, { status: 403 });
 
     const id = Number(path.split('/').pop());
-    const index = items.findIndex((item) => item.id === id);
+    const index = state.items.findIndex((item) => item.id === id);
     const now = new Date().toISOString();
     if (method === 'POST') {
       const created = { ...request.postDataJSON(), id: nextId++, createdAt: now, updatedAt: now };
-      items.push(created);
+      state.items.push(created);
       return reply(201, created);
     }
-    if (index === -1) return reply(404, { title: 'Not Found', status: 404 });
+    if (index === -1) return reply(404, { status: 404 });
     if (method === 'PUT') {
-      items[index] = { ...items[index], ...request.postDataJSON(), updatedAt: now };
-      return reply(200, items[index]);
+      state.items[index] = { ...state.items[index], ...request.postDataJSON(), updatedAt: now };
+      return reply(200, state.items[index]);
     }
-    items.splice(index, 1);
+    state.items.splice(index, 1);
     return reply(204);
   });
 
-  return { writes, items };
+  return state;
 }
 
-/** @param {Page} page */
-async function signIn(page, key = KEY) {
-  await page.getByLabel('Admin key').fill(key);
+/**
+ * @param {Page} page
+ * @param {{ password?: string, code?: string }} [overrides]
+ */
+async function signIn(page, { password = PASSWORD, code = CODE } = {}) {
+  await page.getByLabel('User name').fill(USER);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  const codeField = page.getByLabel('Authenticator code');
+  if (await codeField.count()) await codeField.fill(code);
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-test('a wrong key is refused; the right one opens the dashboard and is kept for the tab only', async ({ page }) => {
+test('the old /admin address is just a 404; the secret path shows the sign-in', async ({ page }) => {
   await fakeBackend(page);
   await page.goto('/admin');
+  await expect(page.getByRole('heading', { level: 1, name: "We couldn't find that page" })).toBeVisible();
 
+  await page.goto(ADMIN_PATH);
   await expect(page.getByRole('heading', { level: 1, name: 'Menu admin' })).toBeVisible();
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
+});
 
-  await signIn(page, 'nope');
-  await expect(page.getByRole('alert')).toContainText("That key isn't right");
+test('wrong details are refused, repeated failures lock sign-in, nothing is stored in the browser', async ({
+  page,
+}) => {
+  await fakeBackend(page, { lockAfter: 3 });
+  await page.goto(ADMIN_PATH);
+
+  await signIn(page, { password: 'nope' });
+  await expect(page.getByRole('alert')).toContainText('The user name, password or code is not correct.');
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+
+  await signIn(page, { password: 'nope' });
+  await signIn(page, { password: 'nope' });
+  await expect(page.getByRole('alert')).toContainText('Sign-in is locked for 5 minutes');
+
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(stored).not.toContain(PASSWORD);
+  expect(stored).not.toContain(CSRF);
+});
+
+test('signing in opens the dashboard; the session survives a reload; signing out ends it', async ({ page }) => {
+  const backend = await fakeBackend(page);
+  await page.goto(ADMIN_PATH);
 
   await signIn(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Menu items' })).toBeVisible();
+  await expect(page.getByText(`Signed in as ${USER}`)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pork Dumplings' })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('maydarwe-admin-key'))).toBe(KEY);
-  expect(await page.evaluate(() => localStorage.getItem('maydarwe-admin-key'))).toBeNull();
 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Menu items' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByLabel('Admin key')).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('maydarwe-admin-key'))).toBeNull();
+  await expect(page.getByLabel('User name')).toBeVisible();
+  await expect.poll(() => backend.logouts).toBe(1);
 });
 
-test('add, edit and delete send the admin key and update the list', async ({ page }) => {
-  const backend = await fakeBackend(page);
-  await page.goto('/admin');
-  await signIn(page);
+test('add, edit and delete send the CSRF token and update the list', async ({ page }) => {
+  const backend = await fakeBackend(page, { signedIn: true });
+  await page.goto(ADMIN_PATH);
 
   // Add
   await page.getByRole('button', { name: 'Add menu item' }).click();
@@ -136,7 +195,7 @@ test('add, edit and delete send the admin key and update the list', async ({ pag
   await expect(page.getByRole('status').filter({ hasText: 'Added “Shan Noodles”' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Shan Noodles' })).toBeVisible();
   const created = backend.writes.find((write) => write.method === 'POST');
-  expect(created?.key).toBe(KEY);
+  expect(created?.csrf).toBe(CSRF);
   expect(created?.body).toEqual({
     name: 'Shan Noodles',
     nameMy: null,
@@ -163,25 +222,29 @@ test('add, edit and delete send the admin key and update the list', async ({ pag
   await page.getByRole('button', { name: 'Delete item' }).click();
   await expect(page.getByRole('heading', { name: 'Pork Dumplings' })).toHaveCount(0);
   expect(backend.items.map((item) => item.name)).toEqual(['Shan Noodles']);
+  expect(backend.writes.every((write) => write.csrf === CSRF)).toBe(true);
 });
 
-test('a key that stops working signs the admin out with an explanation', async ({ page }) => {
-  await fakeBackend(page);
-  await page.addInitScript(() => sessionStorage.setItem('maydarwe-admin-key', 'revoked-key'));
-  await page.goto('/admin');
+test('a session that ends on the server sends the admin back to sign-in with an explanation', async ({ page }) => {
+  const backend = await fakeBackend(page, { signedIn: true });
+  await page.goto(ADMIN_PATH);
+  await expect(page.getByRole('heading', { name: 'Pork Dumplings' })).toBeVisible();
 
+  backend.signedIn = false;
   await page.getByRole('button', { name: 'Delete Pork Dumplings' }).click();
   await page.getByRole('button', { name: 'Delete item' }).click();
-  await expect(page.getByText('Your admin key is no longer accepted')).toBeVisible();
-  await expect(page.getByLabel('Admin key')).toBeVisible();
+  await expect(page.getByText('Your session has ended. Please sign in again.')).toBeVisible();
+  await expect(page.getByLabel('User name')).toBeVisible();
 });
 
 test('a backend outage shows a friendly error with a retry', async ({ page }) => {
-  await page.route(`${API}/**`, (route) =>
-    route.fulfill({ status: 500, headers: CORS, contentType: 'application/json', body: '{}' })
+  const session = { username: USER, csrfToken: CSRF, expiresAt: '', absoluteExpiresAt: '' };
+  await page.route('**/api/**', (route) =>
+    route.request().url().endsWith('/api/admin/auth/session')
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session) })
+      : route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
   );
-  await page.addInitScript(() => sessionStorage.setItem('maydarwe-admin-key', 'any'));
-  await page.goto('/admin');
+  await page.goto(ADMIN_PATH);
 
   await expect(page.getByRole('heading', { name: 'The menu couldn’t be loaded' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
