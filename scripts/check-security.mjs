@@ -78,6 +78,7 @@ for (const [name, values] of directives) {
 const ALLOWED_ORIGINS = new Set([
   'https://res.cloudinary.com', // hero photo, reel video, 3D model
   'https://www.google.com', // Google Maps embed (frame-src)
+  'https://maydarwe3dbackend.onrender.com', // backend API on Render (connect-src)
 ]);
 for (const [name, values] of directives) {
   for (const value of values) {
