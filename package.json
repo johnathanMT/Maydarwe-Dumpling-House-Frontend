@@ -77,5 +77,10 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.1",
     "vite-imagetools": "^12.0.1"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y-x": {
+      "minimatch": "^11.0.9"
+    }
   }
 }
